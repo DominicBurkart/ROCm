@@ -1139,8 +1139,182 @@ Multi-node checklist and troubleshooting
 3. For GPUDirect RDMA, set ``RCCL_NET_GDR_LEVEL=2`` and verify links (``ibstat``). Requires supported NICs (for example, ConnectX‑6+).
 4. Collect RCCL logs: ``RCCL_DEBUG=INFO`` and optionally ``RCCL_DEBUG_SUBSYS=INIT,GRAPH`` for init/graph stalls.
 
+Running vLLM on AMD Ryzen AI iGPUs (Experimental)
+=================================================
+
+AMD Ryzen AI 300 series integrated GPUs (gfx1150, gfx1151) have experimental ROCm support starting from ROCm 7.1.0.
+While vLLM can run on these iGPUs, significant limitations apply compared to datacenter Instinct GPUs.
+
+.. warning::
+
+   AMD Ryzen AI iGPU support is **experimental**. Performance will be substantially lower than discrete GPUs.
+   This configuration is suitable for development, prototyping, and learning—not production workloads.
+
+Supported hardware
+------------------
+
+- AMD Ryzen AI 9 HX 375, 370
+- AMD Ryzen AI 7 350
+- Radeon 890M iGPU (8-12 Compute Units)
+- Architecture: RDNA 3.5 (gfx1150, gfx1151)
+
+Key limitations on iGPUs
+------------------------
+
+Compared to AMD Instinct MI300X/MI325X/MI350X/MI355X GPUs, Ryzen AI iGPUs have:
+
+**Hardware constraints:**
+
+- **Compute units:** 8-12 CUs vs 304 CUs (MI300X) — ~25-30× less parallelism
+- **Memory bandwidth:** Shared DDR5 (~80GB/s) vs HBM3 (~5TB/s) — ~60× lower bandwidth
+- **Memory type:** Shared system memory vs dedicated VRAM
+- **FP8 acceleration:** Limited or absent (check specific model)
+
+**Software limitations:**
+
+- **AITER disabled:** AI Tensor Engine for ROCm (AITER) optimizations do not apply to iGPUs
+- **Quantization:** FP8/MXFP4 hardware acceleration unavailable on most iGPUs
+- **Multi-GPU:** Not applicable (single iGPU per APU)
+
+Setup for iGPU inference
+------------------------
+
+For complete setup instructions, see :doc:`/how-to/igpu-inference-setup`.
+
+**Quick setup summary:**
+
+1. **Container-based approach (recommended):**
+
+   .. code-block:: bash
+
+      # Pull ROCm/PyTorch image
+      podman pull docker.io/rocm/pytorch:latest
+
+      # Run with GPU access
+      podman run -it --device=/dev/kfd --device=/dev/dri \
+        --security-opt seccomp=unconfined --group-add video \
+        docker.io/rocm/pytorch:latest
+
+      # Install vLLM inside container
+      pip install vllm
+
+2. **Verify GPU detection:**
+
+   .. code-block:: bash
+
+      rocminfo | grep gfx115  # Should show gfx1150 or gfx1151
+
+3. **Test with small model:**
+
+   .. code-block:: python
+
+      from vllm import LLM, SamplingParams
+
+      llm = LLM(
+          model="TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+          dtype="float16",
+          gpu_memory_utilization=0.8
+      )
+
+      outputs = llm.generate(["Hello!"], SamplingParams(max_tokens=50))
+      print(outputs[0].outputs[0].text)
+
+Recommended settings for iGPU
+------------------------------
+
+**Model selection:**
+
+- Use small models: ≤3B parameters (quantized: ≤7B)
+- Recommended: TinyLlama 1.1B, Qwen2.5 0.5B-3B, Llama 3.2 1B-3B
+- Avoid: Models >7B parameters
+
+**vLLM engine arguments:**
+
+.. code-block:: bash
+
+   vllm serve TinyLlama/TinyLlama-1.1B-Chat-v1.0 \
+      --dtype float16 \
+      --gpu-memory-utilization 0.8 \
+      --max-model-len 2048 \
+      --max-num-seqs 1 \
+      --disable-log-requests
+
+**Key parameters:**
+
+- ``--dtype float16``: Use FP16 (FP8 acceleration unlikely available)
+- ``--gpu-memory-utilization 0.8``: Reserve 80% of available memory
+- ``--max-model-len 2048``: Limit context length to reduce memory usage
+- ``--max-num-seqs 1``: Single sequence for minimal latency
+- ``--tensor-parallel-size 1``: Not applicable (single iGPU)
+
+**Environment variables (iGPU-specific):**
+
+.. code-block:: bash
+
+   # Disable AITER (not supported on iGPU)
+   export VLLM_ROCM_USE_AITER=0
+
+   # Standard HIP optimization (still beneficial)
+   export HIP_FORCE_DEV_KERNARG=1
+
+Performance expectations
+------------------------
+
+**Inference speed comparison:**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 25 20 20
+
+   * - Hardware
+     - Model
+     - Tokens/sec
+     - Relative Speed
+   * - AMD Radeon 890M (iGPU)
+     - TinyLlama 1.1B FP16
+     - ~5-15 tok/s
+     - 1× (baseline)
+   * - AMD RX 7900 XTX
+     - Llama 3.1 8B FP16
+     - ~40-80 tok/s
+     - ~8-10×
+   * - AMD Instinct MI300X
+     - Llama 3.1 70B FP8
+     - ~200-400 tok/s
+     - ~25-30×
+
+.. note::
+
+   iGPU performance is suitable for local development, model testing, and learning vLLM—not production serving.
+
+Troubleshooting iGPU issues
+----------------------------
+
+**"No HIP GPUs available"**
+
+- Verify AMDGPU driver loaded: ``lsmod | grep amdgpu``
+- Check DRI devices exist: ``ls -la /dev/dri/``
+- Ensure kernel ≥6.15: ``uname -r``
+- Try latest ROCm container: ``docker.io/rocm/pytorch:rocm7.1-py3.11-pytorch2.6``
+
+**Out of memory errors**
+
+- Reduce model size (use smaller/quantized models)
+- Lower ``--gpu-memory-utilization`` to 0.6-0.7
+- Decrease ``--max-model-len`` (try 1024 or 512)
+- Use ``--max-num-seqs 1`` for single-sequence inference
+
+**Slow inference speed**
+
+- Expected: iGPUs have 60× lower memory bandwidth than MI300X
+- Use FP16 models (FP32 even slower)
+- Reduce batch size to 1
+- Lower context length
+- Consider CPU inference for very small models (<1B parameters)
+
 Further reading
 ===============
 
 * :doc:`workload`
 * :doc:`/how-to/rocm-for-ai/inference/benchmark-docker/vllm`
+* :doc:`/how-to/igpu-inference-setup` — Complete iGPU setup guide
