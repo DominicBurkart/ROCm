@@ -10,7 +10,19 @@ This guide explains how to run large language model (LLM) inference on AMD Ryzen
 
 .. warning::
 
-   AMD Ryzen AI iGPU support for ROCm is **experimental**. While the hardware has partial ROCm component support (hipBLAS, rocBLAS), it is not yet in the official compatibility matrix for production workloads. This guide is intended for development, prototyping, and research purposes.
+   AMD Ryzen AI iGPU support for ROCm is **experimental and currently non-functional** for compute workloads. As of ROCm 7.1.1, GPU detection works but memory allocation fails, preventing actual tensor operations and inference. This documentation is provided for future use when support matures. See validation results for details.
+
+.. note::
+
+   **Current Status (ROCm 7.1.1):**
+
+   - ✅ GPU detected by rocminfo (gfx1152)
+   - ✅ PyTorch recognizes device via ROCm backend
+   - ❌ GPU memory allocation fails (segmentation fault)
+   - ❌ Tensor operations do not work
+   - ❌ vLLM inference is not functional
+
+   Monitor future ROCm releases (7.2+) for improved gfx1152 support.
 
 Target hardware
 ===============
@@ -22,8 +34,9 @@ This guide covers:
   - Ryzen AI 9 HX 375, 370
   - Ryzen AI 7 350
 
-- **GPU Architecture:** RDNA 3.5 (gfx1150, gfx1151)
+- **GPU Architecture:** RDNA 3.5 (gfx1150, gfx1151, gfx1152)
 - **Example iGPU:** AMD Radeon 890M (8-12 Compute Units)
+- **Note:** Ryzen AI 7 350 detects as gfx1152 in ROCm 7.1.1
 
 Prerequisites
 =============
