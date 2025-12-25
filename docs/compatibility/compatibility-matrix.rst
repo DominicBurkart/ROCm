@@ -46,6 +46,8 @@ compatibility and system requirements.
       :doc:`GPU / LLVM target <rocm-install-on-linux:reference/system-requirements>` [#gpu-compatibility]_,gfx950,gfx950,
       ,gfx1201,gfx1201,
       ,gfx1200,gfx1200,
+      ,gfx1151 [#igpu_experimental]_,gfx1151 [#igpu_experimental]_,
+      ,gfx1150 [#igpu_experimental]_,gfx1150 [#igpu_experimental]_,
       ,gfx1101,gfx1101,
       ,gfx1100,gfx1100,gfx1100
       ,gfx1030,gfx1030,gfx1030
@@ -157,6 +159,7 @@ compatibility and system requirements.
 
 .. [#os-compatibility] Some operating systems are supported on limited GPUs. For detailed information, see the latest :ref:`supported_distributions`. For version specific information, see `ROCm 7.1.1 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-7.1.1/reference/system-requirements.html#supported-operating-systems>`__, `ROCm 7.1.0 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-7.1.0/reference/system-requirements.html#supported-operating-systems>`__, and `ROCm 6.4.0 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-6.4.0/reference/system-requirements.html#supported-operating-systems>`__.
 .. [#gpu-compatibility] Some GPUs have limited operating system support. For detailed information, see the latest :ref:`supported_GPUs`. For version specific information, see `ROCm 7.1.1 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-7.1.1/reference/system-requirements.html#supported-gpus>`__, `ROCm 7.1.0 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-7.1.0/reference/system-requirements.html#supported-gpus>`__, and `ROCm 6.4.0 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-6.4.0/reference/system-requirements.html#supported-gpus>`__.
+.. [#igpu_experimental] **Experimental:** gfx1150 and gfx1151 (AMD Ryzen AI 300 series iGPUs) have partial ROCm component support starting from ROCm 7.1.0. This includes hipBLAS, rocBLAS, and debugging tools. For setup guidance, see :doc:`Local LLM inference on AMD Ryzen AI iGPUs </how-to/igpu-inference-setup>`. These targets are intended for development and prototyping workloads, not production deployment.
 .. [#dgl_compat] DGL is supported only on ROCm 7.0.0, ROCm 6.4.3 and ROCm 6.4.0.
 .. [#llama-cpp_compat] llama.cpp is supported only on ROCm 7.0.0 and ROCm 6.4.x.
 .. [#mi325x_KVM] For AMD Instinct MI325X KVM SR-IOV users, do not use AMD GPU Driver (amdgpu) 30.20.0.
